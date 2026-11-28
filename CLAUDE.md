@@ -265,6 +265,8 @@ Since the fade went live, the Trader's reversal shorts did −0.06R n48 (−2.9R
   - nyAm 1 vs base: BTC/ETH 365 d +15.6R n112 vs +11.1R n121; big caps 21 d +2.1R n58 vs −2.3R n64; small caps 21 d −2.8R n17 vs −2.2R n20. Out of sample: BTC/ETH Nov 2024–Nov 2025 −22.9R n164 vs −29.0R n175; small caps 21 d to Nov 7 +5.8R n28 vs +4.6R n31; big caps 21 d to Nov 7 −2.6R n42 vs −3.7R n43. Better in 5 of 6, both halves in 4.
   - Fred, Nov 28: on for SMC Big + SMC BTC/ETH (`SB_OV.nyAm 1`), then **off again** about an hour later: "熄番，因為我想多啲單" (more trades so the Reviewer and the Time Machine get more data). `nyAm` 0 on every account; the code, the panel tag (shown only when 1) and `tests/smc-nyam.mjs` stay. An exception for good setups only has no support: in the NY morning q ≥ 85 did 12 trades, 2 wins, −8.1R.
   - Side finding: SMC BTC/ETH rules lost −29.0R n175 in the prior year (Nov 2024–Nov 2025), so the SE account's year-backtest case is weaker than the current year alone shows.
+- **Nov 28 (SMC Pattern loosening, report only):** Fred asked why SP had no trades (6-day funnel: 81 1h patterns → 30 no displacement, 11 no zone, 10 invalid, 10 spent, 15 no retest in 2 h, 5 in zone → 2 trades after the Reviewer rules), then "試哂123". SP-only test switches in `SP_OV`, live defaults: `patRet` 120 (retest window, min), `patDisp` 1 (0 = no displacement candle needed; run with `gmsD 0`), `spN` 10 (gainers + losers per side). `tools/smc-sp-test.mjs` variants ret240 / ret360 / noDisp / top20 / all; results `docs/sp-loosen-results.md`, Backtester → Strategy notes.
+  - 21 d small caps to Nov 28: live 3 trades +1.8R · retest 4 h 6, +0.5R · 6 h 7, +1.0R · no displacement 6, −0.6R · top 20 5, +0.4R · all three 19 trades, 32% wins, −5.5R (both halves worse). Far too few to judge; nothing switched on. Fred decides.
 - **Nov 14 (year backtester):** option A: BTC / ETH only, SMC Big settings, 365 days, one account. Patterns are searched on the **raw** run (Reviewer rules off), so they are not just the rules' own leftovers (Fred). Report only. Spec/plan: `docs/superpowers/`.
 
 ## Open items
@@ -279,6 +281,7 @@ Since the fade went live, the Trader's reversal shorts did −0.06R n48 (−2.9R
   8. **PMR v1.4 (Nov 21):** research module only; as written it barely trades and loses on BTC/ETH, big caps and small caps (see Decisions). Fred decides what next.
   9. **ICT study (Nov 27):** 12 trades on the crypto desk's coins, −6.4R; NY-morning lead for SMC waits for Fred (see Decisions).
   10. **nyAm (Nov 28):** off on every account (Fred wants more trades). SMC BTC/ETH rules lost −29R in the prior-year backtest (Fred told).
+  11. **SMC Pattern loosening (Nov 28):** `patRet` / `patDisp` / `spN` in place at live defaults; 21 d: each alone adds 2–4 trades, all three 19 trades −5.5R. Waiting for Fred (see Decisions).
 - **Tests:** `tests/desk-smoke.mjs` now also checks the review chart: 5 timeframe chips, wheel zoom, switch to 1h, OB auto-box, 3 swing points, and the Reviewer reading LH/LL against a long plus an opposing OB as `room`.
   - Two older checks fail on and off, on code before Nov 16 too: "SB review changed SMC learning or awx_sm" and "Backtester changed live state".
   - Treat any other failure as real.

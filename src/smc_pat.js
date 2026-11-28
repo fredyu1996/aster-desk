@@ -18,7 +18,7 @@ const PAT_TRI = {win: 48, flat: 0.3, minSpan: 8, minW: 0.3, maxAge: 24, tol: 0.1
 const PAT_FLAG = {pole: 3, poleBars: 12, minBars: 4, maxBars: 25, retr: 0.5};   // flag: pole >= 3 ATR within 12 bars, then 4–25 bars of pullback of <= 50% of the pole
 const PAT_ORDER = ['HNS', 'INVERSE_HNS', 'DOUBLE_TOP', 'DOUBLE_BOTTOM', 'TRIANGLE', 'BULL_FLAG', 'BEAR_FLAG'];   // one pattern per bar: the first of these that fired
 const PAT_FILT_H = 24;       // pat1h 1: pattern confirmed within the last 24 h (the playbook has no filter window; 24 h is the default asked for)
-const PAT_TRIG_MIN = 120;    // pat1h 2: the playbook's retest window, 8 15m bars after the confirmation
+const PAT_TRIG_MIN = 120;    // pat1h 2: the playbook's retest window, 8 15m bars after the confirmation; SM.cfg.patRet overrides it (SP_OV, Nov 28 test switch)
 const PAT_POI = 0.5;         // pat1h 2: OB / FVG to the boundary <= 0.5 ATR1h (playbook)
 const PAT_IMP = 8;           // pat1h 2: the breakout impulse among the last 8 closed 15m bars at the confirmation (playbook)
 const SM_PATC = new Map();   // sym|bar open time → pattern or null (a closed bar's read never changes)
@@ -113,6 +113,8 @@ function smPatSetup(B, p, live) {
   for (let m = n - 1; m >= 0; m--) if (B[m][0] + 900e3 <= p.t) { k = m; break; }   // the last 15m bar closed at the confirmation
   if (k < 20) return null;
   let d = -1; for (let m = Math.max(1, k - PAT_IMP + 1); m <= k; m++) if (smDispG(B[m], smATR(B, m) || 1e-9, bull)) { d = m; break; }
+  // SM.cfg.patDisp 0 (Nov 28 test switch): without a displacement candle, the impulse is the biggest same-direction body among those 8 bars
+  if (d < 0 && SM.cfg.patDisp === 0) { let best = 0; for (let m = Math.max(1, k - PAT_IMP + 1); m <= k; m++) { const b = (B[m][4] - B[m][1]) * (bull ? 1 : -1); if (b > best) { best = b; d = m; } } }
   if (d < 0) return null;   // no displacement impulse: the playbook skips it
   let j = d - 1; for (let m = d - 1; m >= Math.max(0, d - 4); m--) if (bull ? B[m][4] < B[m][1] : B[m][4] > B[m][1]) { j = m; break; }   // OB = last opposite candle 1–4 bars before the impulse
   let ext = bull ? Infinity : -Infinity; for (let m = j; m <= k; m++) ext = bull ? Math.min(ext, B[m][3]) : Math.max(ext, B[m][2]);
@@ -134,6 +136,6 @@ function smPatCands(s, tf, B, live, tNow, cands) {
   const H1 = (smBars(s, '1h') || []).filter(b => b[0] + 3600e3 <= tNow);   // closed 1h bars only
   if (SM.cfg.pat1h === 1) { const L = smPatList(s, H1, tNow, PAT_FILT_H * 3600e3); return cands.filter(c => L.some(p => p.dir === c.dir)); }
   if (tf !== '15m') return [];
-  const L = smPatList(s, H1, tNow, PAT_TRIG_MIN * 60e3);
+  const L = smPatList(s, H1, tNow, (SM.cfg.patRet || PAT_TRIG_MIN) * 60e3);
   return ['L', 'S'].map(d => L.filter(p => p.dir === d).pop()).filter(Boolean).map(p => smPatSetup(B, p, live)).filter(Boolean);
 }

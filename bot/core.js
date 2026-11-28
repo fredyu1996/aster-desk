@@ -994,7 +994,7 @@ SE.cfg = Object.assign({}, SM.cfg, SB_OV);   // no override table of its own: ex
 S.smCE = new Map();   // SE's per-coin reads (BTC/ETH are also in SB's list)
 // SMC Pattern (v1.4) (Nov 22, Fred "整多個trading agent 係v1.4既strategy 同埋睇1h 形態去做trade, 根據gainer loser 榜黎簡"): the SMC Trader's settings
 // plus SP_OV (1h chart pattern as the trigger, closed bars only, GMS B + D, no fib gate) on the hour's top 10 gainers + top 10 losers; its own $1,000 account
-const SP_OV = {pat1h: 2, closedOnly: 1, gmsB: 1, gmsD: 1, fib: 0, ltf5m: 0, useScreens: 0};   // ltf5m 1 here = 5m entry confirmation, with a live 5m feed for SP's coins (smK5Coins)
+const SP_OV = {pat1h: 2, closedOnly: 1, gmsB: 1, gmsD: 1, fib: 0, ltf5m: 0, useScreens: 0, patRet: 120, patDisp: 1, spN: 10};   // patRet / patDisp / spN (Nov 28, test switches, see smc_pat.js / spPick): retest window (min), breakout needs a displacement candle, gainers + losers per side   // ltf5m 1 here = 5m entry confirmation, with a live 5m feed for SP's coins (smK5Coins)
 const SP_DEF = SB_DEF;   // only ever deep-copied
 let SP = Object.assign(JSON.parse(JSON.stringify(SP_DEF)), LS.get('awx_sp', null) || {});
 if (!SP.created) SP.created = now();
@@ -1024,7 +1024,7 @@ function spPick(T, floor, n = 10) {
 // recomputed once an hour from the board's coins (S.eligible: CFG.minVol, small caps, no stocks) over the tracker's floor CFG.trkMinVol ($300K)
 function spList() {
   const h = Math.floor(now() / 3600e3);
-  if ((!SP.uni || SP.uni.h !== h) && S.eligible.length) SP.uni = {h, c: spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0)};
+  if ((!SP.uni || SP.uni.h !== h) && S.eligible.length) SP.uni = {h, c: spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0, (SP.cfg && SP.cfg.spN) || 10)};
   return SP.uni ? SP.uni.c.filter(s => S.meta.has(s)) : [];
 }
 function spCoins() { return [...new Set([...spList(), ...Object.keys(SP.pos)])]; }   // held SP coins stay managed after they leave the list
@@ -1896,7 +1896,7 @@ const PAT_TRI = {win: 48, flat: 0.3, minSpan: 8, minW: 0.3, maxAge: 24, tol: 0.1
 const PAT_FLAG = {pole: 3, poleBars: 12, minBars: 4, maxBars: 25, retr: 0.5};   // flag: pole >= 3 ATR within 12 bars, then 4–25 bars of pullback of <= 50% of the pole
 const PAT_ORDER = ['HNS', 'INVERSE_HNS', 'DOUBLE_TOP', 'DOUBLE_BOTTOM', 'TRIANGLE', 'BULL_FLAG', 'BEAR_FLAG'];   // one pattern per bar: the first of these that fired
 const PAT_FILT_H = 24;       // pat1h 1: pattern confirmed within the last 24 h (the playbook has no filter window; 24 h is the default asked for)
-const PAT_TRIG_MIN = 120;    // pat1h 2: the playbook's retest window, 8 15m bars after the confirmation
+const PAT_TRIG_MIN = 120;    // pat1h 2: the playbook's retest window, 8 15m bars after the confirmation; SM.cfg.patRet overrides it (SP_OV, Nov 28 test switch)
 const PAT_POI = 0.5;         // pat1h 2: OB / FVG to the boundary <= 0.5 ATR1h (playbook)
 const PAT_IMP = 8;           // pat1h 2: the breakout impulse among the last 8 closed 15m bars at the confirmation (playbook)
 const SM_PATC = new Map();   // sym|bar open time → pattern or null (a closed bar's read never changes)
@@ -1991,6 +1991,8 @@ function smPatSetup(B, p, live) {
   for (let m = n - 1; m >= 0; m--) if (B[m][0] + 900e3 <= p.t) { k = m; break; }   // the last 15m bar closed at the confirmation
   if (k < 20) return null;
   let d = -1; for (let m = Math.max(1, k - PAT_IMP + 1); m <= k; m++) if (smDispG(B[m], smATR(B, m) || 1e-9, bull)) { d = m; break; }
+  // SM.cfg.patDisp 0 (Nov 28 test switch): without a displacement candle, the impulse is the biggest same-direction body among those 8 bars
+  if (d < 0 && SM.cfg.patDisp === 0) { let best = 0; for (let m = Math.max(1, k - PAT_IMP + 1); m <= k; m++) { const b = (B[m][4] - B[m][1]) * (bull ? 1 : -1); if (b > best) { best = b; d = m; } } }
   if (d < 0) return null;   // no displacement impulse: the playbook skips it
   let j = d - 1; for (let m = d - 1; m >= Math.max(0, d - 4); m--) if (bull ? B[m][4] < B[m][1] : B[m][4] > B[m][1]) { j = m; break; }   // OB = last opposite candle 1–4 bars before the impulse
   let ext = bull ? Infinity : -Infinity; for (let m = j; m <= k; m++) ext = bull ? Math.min(ext, B[m][3]) : Math.max(ext, B[m][2]);
@@ -2012,7 +2014,7 @@ function smPatCands(s, tf, B, live, tNow, cands) {
   const H1 = (smBars(s, '1h') || []).filter(b => b[0] + 3600e3 <= tNow);   // closed 1h bars only
   if (SM.cfg.pat1h === 1) { const L = smPatList(s, H1, tNow, PAT_FILT_H * 3600e3); return cands.filter(c => L.some(p => p.dir === c.dir)); }
   if (tf !== '15m') return [];
-  const L = smPatList(s, H1, tNow, PAT_TRIG_MIN * 60e3);
+  const L = smPatList(s, H1, tNow, (SM.cfg.patRet || PAT_TRIG_MIN) * 60e3);
   return ['L', 'S'].map(d => L.filter(p => p.dir === d).pop()).filter(Boolean).map(p => smPatSetup(B, p, live)).filter(Boolean);
 }
 

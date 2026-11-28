@@ -21,16 +21,20 @@ if (process.argv[2] === '--md') {
     `Coins: top 10 gainers + top 10 losers by 24h %, recomputed every hour (spPick over the board's coins, 24h quote volume >= CFG.trkMinVol $${meta.floor.toLocaleString('en-US')}), from 1h klines of ${meta.universe} Aster perps; ${meta.coins} distinct coins over the window.`,
     'Rules: SM.cfg + Reviewer rules from the live state file (Nov 22), then SP_OV (pat1h 2, closedOnly 1, gmsB 1, gmsD 1, fib 0). Cells: trades · win % · total R · avg R. Max DD = largest peak-to-trough of cumulative R (trades in entry order).', '',
     '| Variant | All | Max DD R | Half 1 | Half 2 | open at end |', '|---|---|---|---|---|---|'];
-  for (const k of ['ltf0', 'ltf1']) { const r = runs[k]; if (!r) continue; L.push(`| ${k === 'ltf0' ? 'ltf5m 0 (live SP)' : 'ltf5m 1'} | ${cell(r.all)} | ${r.all.ddR.toFixed(2)} | ${cell(r.a)} | ${cell(r.b)} | ${r.open} |`); }
+  const NM = {ltf0: 'live SP (ltf5m 0)', ltf1: 'ltf5m 1', ret240: 'retest 4 h', ret360: 'retest 6 h', noDisp: 'no displacement needed', top20: 'top 20 + 20 coins', all: 'all three'};
+  for (const k of Object.keys(NM)) { const r = runs[k]; if (!r) continue; L.push(`| ${NM[k]} | ${cell(r.all)} | ${r.all.ddR.toFixed(2)} | ${cell(r.a)} | ${cell(r.b)} | ${r.open} |`); }
   for (const k of ['ltf0', 'ltf1']) { const r = runs[k]; if (r && r.l5 && r.l5.started) L.push('', `${k} 5m checks: ${Object.entries(r.l5).sort((x, y) => y[1] - x[1]).map(([w, c]) => `${w} ${c}`).join(' · ')}`); }
-  for (const k of ['ltf0', 'ltf1']) { const r = runs[k]; if (r && r.side) L.push('', `${k} by side: long ${cell(r.side.L)} · short ${cell(r.side.S)}`); }
+  for (const k of ['ltf0', 'ret240', 'ret360', 'noDisp', 'top20', 'all']) { const r = runs[k]; if (r && r.side) L.push('', `${k} by side: long ${cell(r.side.L)} · short ${cell(r.side.S)}`); }
   console.log(L.join('\n')); process.exit(0);
 }
 
 const {mkCore, klines, aster, pool, trkHour, row, nClosed, viewAt, H1_BARS, PREP} = await import('../bot/backtest.mjs');
 const [, , IN, OUT] = process.argv, T0 = Date.now(), log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const st = JSON.parse(fs.readFileSync(IN, 'utf8').replace(/^﻿/, ''));
-const V = [['ltf0', ''], ['ltf1', 'SP_OV.ltf5m = 1;']], only = process.env.GT_ONLY ? process.env.GT_ONLY.split(',') : null;
+// Nov 28 variants (Fred "試哂123"): ret240 / ret360 = retest window 4 h / 6 h (patRet), noDisp = no displacement candle needed (patDisp 0,
+// with gmsD 0 so plain FVGs / OBs can be the zone), top20 = top 20 gainers + 20 losers (spN), all = ret360 + noDisp + top20.
+const V = [['ltf0', ''], ['ltf1', 'SP_OV.ltf5m = 1;'], ['ret240', 'SP_OV.patRet = 240;'], ['ret360', 'SP_OV.patRet = 360;'], ['noDisp', 'SP_OV.patDisp = 0; SP_OV.gmsD = 0;'],
+  ['top20', 'SP_OV.spN = 20;'], ['all', 'SP_OV.patRet = 360; SP_OV.patDisp = 0; SP_OV.gmsD = 0; SP_OV.spN = 20;']], N20 = new Set(['top20', 'all']), only = process.env.GT_ONLY ? process.env.GT_ONLY.split(',') : null;
 const CACHE = process.env.GT_CACHE || os.tmpdir() + '/pat-cache'; fs.mkdirSync(CACHE, {recursive: true});
 const kl = async (s, iv, ms, a, b) => { const f = `${CACHE}/${s}-${iv}-${a}-${b}.json`; if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); const x = await klines(s, iv, ms, a, b); fs.writeFileSync(f, JSON.stringify(x)); return x; };
 const exInfo = await aster('/fapi/v1/exchangeInfo');
@@ -39,8 +43,8 @@ const core = await mkCore(st.cfg, exInfo), syms = core.X('[...S.meta.keys()]'), 
 await pool(syms, 4, async s => { H1[s] = await kl(s, '1h', H, h0 - (H1_BARS + 24) * H, END); });
 // the hourly list, with the live picker on this hour's board (trkHour runs the desk's recomputeUniverse on the hour's tickers)
 const U = new Map(), trk = {};
-for (let h = h0 - 24 * H; h <= END; h += H) { const u = trkHour(core.X, core.ctx, H1, h, trk); u.sp = core.X('spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0)'); if (h >= h0) U.set(h, u); }
-const coins = [...new Set([...U.values()].flatMap(u => u.sp))], D = {};
+for (let h = h0 - 24 * H; h <= END; h += H) { const u = trkHour(core.X, core.ctx, H1, h, trk); u.sp = core.X('spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0)'); u.sp20 = core.X('spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0, 20)'); if (h >= h0) U.set(h, u); }
+const coins = [...new Set([...U.values()].flatMap(u => only && !only.some(k => N20.has(k)) ? u.sp : u.sp20))], D = {};
 await pool(coins, 4, async s => { D[s] = {h1: H1[s], m15: await kl(s, '15m', M15, h0 - 100 * M15, END), m5: await kl(s, '5m', M5, h0 - H, END)}; });
 const split = W0 + (END - W0) / 2;
 const out = {note: 'SMC Pattern (SP) backtest — report only, never applied', days, end: END, split, floor: core.X('CFG.trkMinVol || 0'), universe: syms.length, coins: coins.length, runs: {}};
@@ -49,6 +53,7 @@ const steps = []; for (let T = W0 + M5; T <= END; T += M5) steps.push(T);
 
 // bot/backtest.mjs simulate() for SP: every core call runs inside smWith(SP), S.k5 gets each coin's last 150 closed 5m bars
 async function simSP(name, setup) {
+  const LK = N20.has(name) ? 'sp20' : 'sp';
   const {ctx, X} = await mkCore(st.cfg, exInfo), W = c => `smWith(SP, () => (${c}))`;
   ctx.__ST = {cfg: (st.sm && st.sm.cfg) || {}, adj: (st.rv && st.rv.smAdj) || {}};
   X(`${PREP}
@@ -63,17 +68,17 @@ async function simSP(name, setup) {
      smL5Tick = t => { const B = [...S.l5.values()]; __l5o(t); for (const P of B) if (S.l5.get(smKey() + '|' + P.s) !== P) { const w = (P.why || 'filled').replace(/-?\\d+\\.\\d+/g, '#'); __L5[w] = (__L5[w] || 0) + 1; } };
      SP = JSON.parse(JSON.stringify(SP_DEF)); SP.created = 0; ${setup}`);
   const cfg = JSON.parse(X(W('JSON.stringify(SM.cfg)')));
-  log(`${name}: SP cfg pat1h ${cfg.pat1h} closedOnly ${cfg.closedOnly} gmsB ${cfg.gmsB} gmsD ${cfg.gmsD} fib ${cfg.fib} ltf5m ${cfg.ltf5m} minStopPct ${cfg.minStopPct}`);
+  log(`${name}: SP cfg pat1h ${cfg.pat1h} closedOnly ${cfg.closedOnly} gmsB ${cfg.gmsB} gmsD ${cfg.gmsD} fib ${cfg.fib} ltf5m ${cfg.ltf5m} minStopPct ${cfg.minStopPct} patRet ${cfg.patRet} patDisp ${cfg.patDisp} spN ${cfg.spN} list ${LK}`);
   const trades = [];
   for (const T of steps) {
     for (const s of X('Object.keys(SP.pos)')) { const C = D[s], i = C ? nClosed(C.m5, M5, T) - 1 : -1; if (i >= 0 && C.m5[i][0] === T - M5) { const b = C.m5[i]; ctx.__B = [s, b[1], b[2], b[3], b[4], T - 1]; X(W('__walk(...__B)')); } }
     const hh = Math.floor(T / H) * H, u = U.get(hh); if (!u) continue;
     const F = {};
-    for (const s of new Set([...u.sp, ...X('Object.keys(SP.pos)')])) {
+    for (const s of new Set([...u[LK], ...X('Object.keys(SP.pos)')])) {
       const v = D[s] && viewAt(D[s], T); if (!v) continue; const t24 = u.tk[s], n5 = nClosed(D[s].m5, M5, T);
       F[s] = {k: v.k, h: v.h, m5: D[s].m5.slice(Math.max(0, n5 - 150), n5), tk: {last: v.last, pct: t24 ? (v.last / (t24.last / (1 + t24.pct / 100)) - 1) * 100 : 0, qv: t24 ? t24.qv : 0}};
     }
-    ctx.__T = T; ctx.__F = F; ctx.__TRK = u.trk; ctx.__UNI = {h: hh / H, c: u.sp};
+    ctx.__T = T; ctx.__F = F; ctx.__TRK = u.trk; ctx.__UNI = {h: hh / H, c: u[LK]};
     trades.push(...X(W(`(() => { CLOCK_OVR = __T; S.trk = __TRK; SM.uni = __UNI; S.kl.clear(); S.h1.clear(); S.tk.clear(); S.M.clear(); S.smC.clear(); S.k5.clear(); S.alerts.length = 0;
       for (const [s, f] of Object.entries(__F)) { S.kl.set(s, {t: __T, bars: f.k}); S.h1.set(s, {t: __T, bars: f.h}); S.tk.set(s, f.tk); S.k5.set(s, {t: __T, bars: f.m5}); }
       smTick(); CLOCK_OVR = 0; return SM.log.splice(0); })()`)));
