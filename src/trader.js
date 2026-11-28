@@ -8,7 +8,10 @@ const PT_DEF = {v: 1, start: 1000, cash: 1000, pos: {}, log: [], eqs: [], day: n
 // Nov 28 (Fred "reset all the traders account to $1000"): one-time, every account (PT, SM, SB, SE, SP; flag on the account itself, not on cfg,
 // because SB / SE / SP rebuild cfg from SM.cfg). Cash back to $1,000 and a fresh equity line and day; trade logs, open positions and the Reviewer's
 // rules are kept (Fred chose "keep the records" and "keep the open trades": an open trade's whole P/L lands on the new $1,000).
-function acctReset1128(p) { if (p.reset1128 !== 1) { p.cash = 1000; p.start = 1000; p.eqs = []; p.day = null; p.paused = null; p.resetAt = now(); p.reset1128 = 1; } return p; }
+function acctReset1128(p) {
+  if (p.reset1128 === 1) return p;
+  if ((p.log && p.log.length) || Object.keys(p.pos || {}).length) { p.cash = 1000; p.start = 1000; p.eqs = []; p.day = null; p.paused = null; p.resetAt = now(); }   // a brand-new account has nothing to reset
+  p.reset1128 = 1; return p; }
 function ptMigrate(p) { acctReset1128(p); if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; }
   if (p.cfg.pause1115 !== 1) { p.on = false; p.cfg.pause1115 = 1; }   // Nov 15 (Fred): stop new entries for the losing-trade / reverse review; resume by hand (open positions keep being managed)
   if (p.cfg.nolimit1116 !== 1) { p.cfg.dailyLossPct = 0; p.paused = null; p.cfg.nolimit1116 = 1; }   // Nov 16 (Fred): keep trading even after a day's loss passes 3%
