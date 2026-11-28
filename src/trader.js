@@ -5,7 +5,11 @@ const PT_DEF = {v: 1, start: 1000, cash: 1000, pos: {}, log: [], eqs: [], day: n
   cfg: {riskPct: 1, maxPos: 3, maxLev: 10, minScore: 5, dailyLossPct: 3, feePct: 0.04, slipPct: 0.10, holdH: 12, minVol: 300000, maxStopPct: 15, tp1R: 1.5, tpR: 3, stopBuf: 0.5, unlGuard: true, unlDays: 3, unlMinPct: 2, stratRev: 1, revLong: 0, useScreens: 1, stratMom: 1, momMinScore: 6, momRiskPct: 0.75, momMaxPos: 2, momHoldH: 6, momMaxExt: 8,
     momLong: 1, fadeG: 0, fadeMin1h: 2.5, fadeRiskPct: 0.75, fadeMaxPos: 2, fadeHoldH: 6, fadeTpR: 2}, cands: []};
 // Nov 11 (Fred): both traders use a 10× leverage cap (one-time switch for saved accounts)
-function ptMigrate(p) { if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; }
+// Nov 28 (Fred "reset all the traders account to $1000"): one-time, every account (PT, SM, SB, SE, SP; flag on the account itself, not on cfg,
+// because SB / SE / SP rebuild cfg from SM.cfg). Cash back to $1,000 and a fresh equity line and day; trade logs, open positions and the Reviewer's
+// rules are kept (Fred chose "keep the records" and "keep the open trades": an open trade's whole P/L lands on the new $1,000).
+function acctReset1128(p) { if (p.reset1128 !== 1) { p.cash = 1000; p.start = 1000; p.eqs = []; p.day = null; p.paused = null; p.resetAt = now(); p.reset1128 = 1; } return p; }
+function ptMigrate(p) { acctReset1128(p); if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; }
   if (p.cfg.pause1115 !== 1) { p.on = false; p.cfg.pause1115 = 1; }   // Nov 15 (Fred): stop new entries for the losing-trade / reverse review; resume by hand (open positions keep being managed)
   if (p.cfg.nolimit1116 !== 1) { p.cfg.dailyLossPct = 0; p.paused = null; p.cfg.nolimit1116 = 1; }   // Nov 16 (Fred): keep trading even after a day's loss passes 3%
   if (p.cfg.fade1115 !== 1) { p.cfg.momLong = 0; p.cfg.fadeG = 1; p.on = true; p.cfg.fade1115 = 1; }   // Nov 15 22:39 (Fred "試新策略"): momentum longs off, fade strong gainers on, Trader trades again

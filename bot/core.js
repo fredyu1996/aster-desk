@@ -657,7 +657,11 @@ const PT_DEF = {v: 1, start: 1000, cash: 1000, pos: {}, log: [], eqs: [], day: n
   cfg: {riskPct: 1, maxPos: 3, maxLev: 10, minScore: 5, dailyLossPct: 3, feePct: 0.04, slipPct: 0.10, holdH: 12, minVol: 300000, maxStopPct: 15, tp1R: 1.5, tpR: 3, stopBuf: 0.5, unlGuard: true, unlDays: 3, unlMinPct: 2, stratRev: 1, revLong: 0, useScreens: 1, stratMom: 1, momMinScore: 6, momRiskPct: 0.75, momMaxPos: 2, momHoldH: 6, momMaxExt: 8,
     momLong: 1, fadeG: 0, fadeMin1h: 2.5, fadeRiskPct: 0.75, fadeMaxPos: 2, fadeHoldH: 6, fadeTpR: 2}, cands: []};
 // Nov 11 (Fred): both traders use a 10× leverage cap (one-time switch for saved accounts)
-function ptMigrate(p) { if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; }
+// Nov 28 (Fred "reset all the traders account to $1000"): one-time, every account (PT, SM, SB, SE, SP; flag on the account itself, not on cfg,
+// because SB / SE / SP rebuild cfg from SM.cfg). Cash back to $1,000 and a fresh equity line and day; trade logs, open positions and the Reviewer's
+// rules are kept (Fred chose "keep the records" and "keep the open trades": an open trade's whole P/L lands on the new $1,000).
+function acctReset1128(p) { if (p.reset1128 !== 1) { p.cash = 1000; p.start = 1000; p.eqs = []; p.day = null; p.paused = null; p.resetAt = now(); p.reset1128 = 1; } return p; }
+function ptMigrate(p) { acctReset1128(p); if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; }
   if (p.cfg.pause1115 !== 1) { p.on = false; p.cfg.pause1115 = 1; }   // Nov 15 (Fred): stop new entries for the losing-trade / reverse review; resume by hand (open positions keep being managed)
   if (p.cfg.nolimit1116 !== 1) { p.cfg.dailyLossPct = 0; p.paused = null; p.cfg.nolimit1116 = 1; }   // Nov 16 (Fred): keep trading even after a day's loss passes 3%
   if (p.cfg.fade1115 !== 1) { p.cfg.momLong = 0; p.cfg.fadeG = 1; p.on = true; p.cfg.fade1115 = 1; }   // Nov 15 22:39 (Fred "試新策略"): momentum longs off, fade strong gainers on, Trader trades again
@@ -952,7 +956,7 @@ function ptStats() {
 const SM_DEF = {v: 1, start: 1000, cash: 1000, pos: {}, log: [], eqs: [], day: null, cool: {}, on: true, paused: null, created: 0, lastScan: null,
   cfg: {riskPct: 1, maxPos: 3, maxLev: 10, minScore: 4, dailyLossPct: 3, feePct: 0.04, slipPct: 0.10, holdH: 12, minVol: 300000, maxStopPct: 15, minRR: 2, maxRR: 5, tp1R: 1.5, stopBuf: 0.3, unlGuard: 1, useScreens: 0, tf15: 1, tf1h: 1, holdH1h: 36, minQ: 55, learn: 1, poiRule: 1, ltfConfirm: 1, roomCheck: 1, cont: 1, pathCheck: 1, pdLiq: 1, invExit: 1, minStopPct: 1.5, minDepth: 15, zoneLearn: 0, regimeGate: 1, obPick: 0, gmsA: 0, gmsB: 0, gmsC: 0, gmsD: 0, fib: 0, closedOnly: 0, retestExp: 0, ltf5m: 0, pat1h: 0, nyAm: 0}};
 // Nov 8: the SMC Trader trades on its own SMC judgement, without the Reviewer's screens (one-time switch-off for saved accounts)
-function smMigrate(p) { if (p.cfg.ownJudge !== 1) { p.cfg.useScreens = 0; p.cfg.ownJudge = 1; } if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; } // Nov 11 (Fred): 10× leverage cap
+function smMigrate(p) { acctReset1128(p); if (p.cfg.ownJudge !== 1) { p.cfg.useScreens = 0; p.cfg.ownJudge = 1; } if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; } // Nov 11 (Fred): 10× leverage cap
   if (p.cfg.resume1113 !== 1) { if (p.cfg.pause1113 === 1) p.on = true; p.cfg.resume1113 = 1; } // Nov 13 (Fred): self-review done, resume SMC trading (zone tuning stays locked)
   if (p.cfg.pause1113 !== 1) { p.on = false; p.cfg.pause1113 = 1; } // Nov 12 (Fred): stop new SMC entries for the self-review; resume by hand
   if (p.cfg.pause1115 !== 1) { p.on = false; p.cfg.pause1115 = 1; } // Nov 15 (Fred): stop new entries for the losing-trade / reverse review; resume by hand
@@ -979,7 +983,7 @@ const SB_DEF = Object.assign(JSON.parse(JSON.stringify(SM_DEF)), {on: true, cfg:
 let SB = Object.assign(JSON.parse(JSON.stringify(SB_DEF)), LS.get('awx_sb', null) || {});
 if (!SB.created) SB.created = now();
 // SB keeps its one-time flags on the account itself (SB.cfg is rebuilt from SM.cfg + SB_OV)
-function sbMigrate(p) { if (p.pause1115 !== 1) { p.on = false; p.pause1115 = 1; } if (p.resume1115 !== 1) { p.on = true; p.resume1115 = 1; } if (p.nolimit1116 !== 1) { p.paused = null; p.nolimit1116 = 1; } return p; }   // Nov 15 (Fred): paused for the reverse review, then "only the Trader stops": SMC Big trades on
+function sbMigrate(p) { acctReset1128(p); if (p.pause1115 !== 1) { p.on = false; p.pause1115 = 1; } if (p.resume1115 !== 1) { p.on = true; p.resume1115 = 1; } if (p.nolimit1116 !== 1) { p.paused = null; p.nolimit1116 = 1; } return p; }   // Nov 15 (Fred): paused for the reverse review, then "only the Trader stops": SMC Big trades on
 sbMigrate(SB);
 SB.cfg = Object.assign({}, SM.cfg, SB_OV);   // usable outside smWith from load on (smWith rebuilds it each swap)
 S.smCB = new Map();   // SB's per-coin reads, kept apart from the small-cap S.smC (a held SB coin can also be in S.trk)
@@ -988,7 +992,7 @@ const SE_COINS = ['BTCUSDT', 'ETHUSDT'];   // the year backtest's YEAR_COINS; na
 const SE_DEF = SB_DEF;   // only ever deep-copied
 let SE = Object.assign(JSON.parse(JSON.stringify(SE_DEF)), LS.get('awx_se', null) || {});
 if (!SE.created) SE.created = now();
-function seMigrate(p) { return p; }   // SE's one-time flags go here, on the account itself like sbMigrate (it starts after every SB migration)
+function seMigrate(p) { return acctReset1128(p); }   // SE's one-time flags go here, on the account itself like sbMigrate (it starts after every SB migration)
 seMigrate(SE);
 SE.cfg = Object.assign({}, SM.cfg, SB_OV);   // no override table of its own: exactly SB's settings
 S.smCE = new Map();   // SE's per-coin reads (BTC/ETH are also in SB's list)
@@ -998,7 +1002,7 @@ const SP_OV = {pat1h: 2, closedOnly: 1, gmsB: 1, gmsD: 1, fib: 0, ltf5m: 0, useS
 const SP_DEF = SB_DEF;   // only ever deep-copied
 let SP = Object.assign(JSON.parse(JSON.stringify(SP_DEF)), LS.get('awx_sp', null) || {});
 if (!SP.created) SP.created = now();
-function spMigrate(p) { if (p.sp1122 !== 1) { p.on = true; p.sp1122 = 1; } return p; }   // Nov 22: new account, on from the first deploy (one-time flag on the account, like sbMigrate)
+function spMigrate(p) { acctReset1128(p); if (p.sp1122 !== 1) { p.on = true; p.sp1122 = 1; } return p; }   // Nov 22: new account, on from the first deploy (one-time flag on the account, like sbMigrate)
 spMigrate(SP);
 SP.cfg = Object.assign({}, SM.cfg, SP_OV);
 S.smCP = new Map();   // SP's per-coin reads (its coins can also be in S.trk)
