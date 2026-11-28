@@ -4,10 +4,11 @@ TABS.bt = [['sum', 'Summary & rules'], ['pat', 'Patterns'], ['tr', 'Trades'], ['
 /* Strategy notes (Nov 15, Fred: "the Backtester writes down the strategies and the key points, then backtests them").
    Results of the one-off studies run from Claude Code (tools/*.mjs). Aggregates only, never trade data. Newest first. */
 const BT_NOTES = [
-  {d: '2026-11-28', t: 'SMC Pattern (v1.4): loosen it for more trades (patRet / patDisp / spN)', st: 'testing',
+  {d: '2026-11-28', t: 'SMC Pattern (v1.4): loosen it for more trades (patRet / patDisp / spN, Reviewer rules)', st: 'adopted',
    idea: 'Fred ("試哂123"): SP took 2 live trades in 6 days. Three SP-only test switches, defaults = live: patRet = retest window after the 1h pattern (120 min), patDisp 0 = the breakout needs no displacement candle (with gmsD 0), spN = gainers + losers per side (10).',
    pts: ['21 d small caps to Nov 28 19:00 UTC (tools/smc-sp-test.mjs, docs/sp-loosen-results.md): live SP 3 trades +1.8R · retest 4 h 6 trades +0.5R · retest 6 h 7 trades +1.0R · no displacement 6 trades −0.6R (half 2 −1.2R) · top 20 + 20 coins 5 trades +0.4R (half 1 −0.5R) · all three 19 trades, 32% wins, −5.5R (both halves worse, max DD 8.4R).',
-         'Each switch alone adds only 2–4 trades: the main block is later in the funnel (6-day funnel: 81 patterns → 5 reached the zone → 2 passed the Reviewer rules). All samples far too small; nothing switched on.']},
+         'Each switch alone adds only 2–4 trades. All samples far too small.',
+         'Fred, Nov 28 ("A + B"): retest 6 h (patRet 360) is live on SP. B = the Reviewer rules off on SP (base retest 6 h, 7 trades +1.0R): all off 4 trades, 0 wins, −3.2R; entry rules off 4 trades −1.6R; without needHTF / minQ / OB bar: same 7 trades; without needDepth: 4 trades −1.6R (the zone counts as touched at its edge, so patterns get used up early). The Reviewer rules are not what keeps SP quiet; nothing changed.']},
   {d: '2026-11-28', t: 'No SMC entries in the New York morning (nyAm)', st: 'rejected',
    idea: 'From the ICT study: SMC entries Mon–Fri 09:30–12:00 New York did worse in all 4 sets. Switch SM.cfg.nyAm / SB_OV.nyAm = 1 skips new entries in that window (open trades are managed as usual). 0 on every account.',
    pts: ['BTC/ETH 365 d to Nov 28: +11.1R n121 → +15.6R n112 (both halves better). Big caps 21 d: −2.3R n64 → +2.1R n58 (both halves). Small caps 21 d: −2.2R n20 → −2.8R n17 (half 1 worse).',

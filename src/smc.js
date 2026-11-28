@@ -54,7 +54,7 @@ SE.cfg = Object.assign({}, SM.cfg, SB_OV);   // no override table of its own: ex
 S.smCE = new Map();   // SE's per-coin reads (BTC/ETH are also in SB's list)
 // SMC Pattern (v1.4) (Nov 22, Fred "整多個trading agent 係v1.4既strategy 同埋睇1h 形態去做trade, 根據gainer loser 榜黎簡"): the SMC Trader's settings
 // plus SP_OV (1h chart pattern as the trigger, closed bars only, GMS B + D, no fib gate) on the hour's top 10 gainers + top 10 losers; its own $1,000 account
-const SP_OV = {pat1h: 2, closedOnly: 1, gmsB: 1, gmsD: 1, fib: 0, ltf5m: 0, useScreens: 0, patRet: 120, patDisp: 1, spN: 10};   // patRet / patDisp / spN (Nov 28, test switches, see smc_pat.js / spPick): retest window (min), breakout needs a displacement candle, gainers + losers per side   // ltf5m 1 here = 5m entry confirmation, with a live 5m feed for SP's coins (smK5Coins)
+const SP_OV = {pat1h: 2, closedOnly: 1, gmsB: 1, gmsD: 1, fib: 0, ltf5m: 0, useScreens: 0, patRet: 360, patDisp: 1, spN: 10};   // patRet / patDisp / spN (Nov 28 switches, see smc_pat.js / spPick): retest window (min; 360 live since Nov 28, Fred "A", was 120), breakout needs a displacement candle, gainers + losers per side   // ltf5m 1 here = 5m entry confirmation, with a live 5m feed for SP's coins (smK5Coins)
 const SP_DEF = SB_DEF;   // only ever deep-copied
 let SP = Object.assign(JSON.parse(JSON.stringify(SP_DEF)), LS.get('awx_sp', null) || {});
 if (!SP.created) SP.created = now();

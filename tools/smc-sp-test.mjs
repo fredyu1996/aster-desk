@@ -21,10 +21,10 @@ if (process.argv[2] === '--md') {
     `Coins: top 10 gainers + top 10 losers by 24h %, recomputed every hour (spPick over the board's coins, 24h quote volume >= CFG.trkMinVol $${meta.floor.toLocaleString('en-US')}), from 1h klines of ${meta.universe} Aster perps; ${meta.coins} distinct coins over the window.`,
     'Rules: SM.cfg + Reviewer rules from the live state file (Nov 22), then SP_OV (pat1h 2, closedOnly 1, gmsB 1, gmsD 1, fib 0). Cells: trades · win % · total R · avg R. Max DD = largest peak-to-trough of cumulative R (trades in entry order).', '',
     '| Variant | All | Max DD R | Half 1 | Half 2 | open at end |', '|---|---|---|---|---|---|'];
-  const NM = {ltf0: 'live SP (ltf5m 0)', ltf1: 'ltf5m 1', ret240: 'retest 4 h', ret360: 'retest 6 h', noDisp: 'no displacement needed', top20: 'top 20 + 20 coins', all: 'all three'};
+  const NM = {r120: 'retest 2 h (live before Nov 28)', raw: 'Reviewer rules all off', entryRaw: 'Reviewer entry rules off (HTF, depth, POI, minQ, OB bar)', noHTF: 'no needHTF', noDepth: 'no needDepth', noMinQ: 'no Reviewer minQ', noOBQ: 'no OB bar', ltf0: 'live SP (ltf5m 0)', ltf1: 'ltf5m 1', ret240: 'retest 4 h', ret360: 'retest 6 h', noDisp: 'no displacement needed', top20: 'top 20 + 20 coins', all: 'all three'};
   for (const k of Object.keys(NM)) { const r = runs[k]; if (!r) continue; L.push(`| ${NM[k]} | ${cell(r.all)} | ${r.all.ddR.toFixed(2)} | ${cell(r.a)} | ${cell(r.b)} | ${r.open} |`); }
   for (const k of ['ltf0', 'ltf1']) { const r = runs[k]; if (r && r.l5 && r.l5.started) L.push('', `${k} 5m checks: ${Object.entries(r.l5).sort((x, y) => y[1] - x[1]).map(([w, c]) => `${w} ${c}`).join(' · ')}`); }
-  for (const k of ['ltf0', 'ret240', 'ret360', 'noDisp', 'top20', 'all']) { const r = runs[k]; if (r && r.side) L.push('', `${k} by side: long ${cell(r.side.L)} · short ${cell(r.side.S)}`); }
+  for (const k of ['ltf0', 'r120', 'raw', 'entryRaw', 'noHTF', 'noDepth', 'noMinQ', 'noOBQ', 'ret240', 'ret360', 'noDisp', 'top20', 'all']) { const r = runs[k]; if (r && r.side) L.push('', `${k} by side: long ${cell(r.side.L)} · short ${cell(r.side.S)}`); }
   console.log(L.join('\n')); process.exit(0);
 }
 
@@ -34,7 +34,10 @@ const st = JSON.parse(fs.readFileSync(IN, 'utf8').replace(/^﻿/, ''));
 // Nov 28 variants (Fred "試哂123"): ret240 / ret360 = retest window 4 h / 6 h (patRet), noDisp = no displacement candle needed (patDisp 0,
 // with gmsD 0 so plain FVGs / OBs can be the zone), top20 = top 20 gainers + 20 losers (spN), all = ret360 + noDisp + top20.
 const V = [['ltf0', ''], ['ltf1', 'SP_OV.ltf5m = 1;'], ['ret240', 'SP_OV.patRet = 240;'], ['ret360', 'SP_OV.patRet = 360;'], ['noDisp', 'SP_OV.patDisp = 0; SP_OV.gmsD = 0;'],
-  ['top20', 'SP_OV.spN = 20;'], ['all', 'SP_OV.patRet = 360; SP_OV.patDisp = 0; SP_OV.gmsD = 0; SP_OV.spN = 20;']], N20 = new Set(['top20', 'all']), only = process.env.GT_ONLY ? process.env.GT_ONLY.split(',') : null;
+  ['top20', 'SP_OV.spN = 20;'], ['all', 'SP_OV.patRet = 360; SP_OV.patDisp = 0; SP_OV.gmsD = 0; SP_OV.spN = 20;'],
+  // Nov 28 (Fred "A + B"): patRet 360 is live; these drop the Reviewer rules on SP (RV.smAdj from the state file) one at a time, or all of them
+  ['r120', 'SP_OV.patRet = 120;'], ['raw', 'SP_OV.learn = 0;'], ['entryRaw', 'for (const k of ["needHTF", "needDepth", "needPOI", "minQ", "obQ"]) delete RV.smAdj[k];'],
+  ['noHTF', 'delete RV.smAdj.needHTF;'], ['noDepth', 'delete RV.smAdj.needDepth;'], ['noMinQ', 'delete RV.smAdj.minQ;'], ['noOBQ', 'delete RV.smAdj.obQ;']], N20 = new Set(['top20', 'all']), only = process.env.GT_ONLY ? process.env.GT_ONLY.split(',') : null;
 const CACHE = process.env.GT_CACHE || os.tmpdir() + '/pat-cache'; fs.mkdirSync(CACHE, {recursive: true});
 const kl = async (s, iv, ms, a, b) => { const f = `${CACHE}/${s}-${iv}-${a}-${b}.json`; if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); const x = await klines(s, iv, ms, a, b); fs.writeFileSync(f, JSON.stringify(x)); return x; };
 const exInfo = await aster('/fapi/v1/exchangeInfo');
