@@ -99,7 +99,14 @@ export function trkHour(X, ctx, H1, h, trk) {
   for (const s in trk) { if (!g5.includes(s) && !l5.includes(s)) trk[s].rank = null; if (h - trk[s].lastTop > 24 * H) delete trk[s]; }
   // big caps: the desk's own smBigList (top 10 by volume, no stocks, not tracked) on this hour's tickers
   ctx.__TRK = trk; const big = X('S.trk = __TRK; smBigList()').slice();
-  return {tk, trk: structuredClone(trk), big};
+  // relative-strength board at h (Dec 3): the desk's own rsCompute on this hour's candidates (rsCands) + SB / SE coins, from 1h bars closed by h
+  const [cands, extra] = X('[rsCands(), [...smBigList(), ...SE_COINS]]');
+  return {tk, trk: structuredClone(trk), big, rs: rsHour(X, ctx, H1, h, cands, extra)};
+}
+export function rsHour(X, ctx, H1, h, cands, extra) {
+  const R = {}; for (const s of new Set(['BTCUSDT', ...cands, ...extra])) { const B = H1[s]; if (!B) continue; const n = nClosed(B, H, h); R[s] = B.slice(Math.max(0, n - 30), n); }
+  ctx.__RSH = R; ctx.__RSC = [cands, extra];
+  return JSON.parse(X(`JSON.stringify(rsCompute(s => __RSH[s], ${h}, __RSC[0], __RSC[1], SM.cfg.rsN || 10))`));
 }
 const agg = (B, t) => [t, B[0][1], Math.max(...B.map(b => b[2])), Math.min(...B.map(b => b[3])), B[B.length - 1][4], B.reduce((a, b) => a + b[5], 0), B.reduce((a, b) => a + b[6], 0)];
 // what the desk would hold for a coin at T: closed bars + a forming bar built from the 5m bars closed by T. Right at a 15m / 1h
@@ -131,6 +138,7 @@ export async function simulate(name, st, exInfo, D, U, steps, setup, probe = new
        PX_OVR = null; CLOCK_OVR = 0; };`);
   if (big) X(`SB = JSON.parse(JSON.stringify(SB_DEF)); SB.created = 0;`);   // fresh $1,000, on; smWith gives it SM.cfg + SB_OV
   if (setup) X(setup);
+  const rsOn = !!X('SM.cfg.rsMode'); X('RS_FIX = true;');   // the board comes from the hour's u.rs
   const trades = [], obBlocked = new Set(), seen = {};
   for (const T of steps) {
     // 1. open positions through the 5m candle that just closed
@@ -138,12 +146,12 @@ export async function simulate(name, st, exInfo, D, U, steps, setup, probe = new
     // 2. what the desk sees at T: the tracker from the last full hour, bars closed by T
     const u = U.get(Math.floor(T / H) * H); if (!u) continue;
     const F = {};
-    for (const s of new Set([...(big ? u.big : Object.keys(u.trk)), ...X(`Object.keys(${A}.pos)`)])) {
+    for (const s of new Set([...(big ? u.big : rsOn && u.rs ? [...u.rs.strong, ...u.rs.weak] : Object.keys(u.trk)), ...X(`Object.keys(${A}.pos)`)])) {
       const v = D[s] && viewAt(D[s], T); if (!v) continue; const t24 = u.tk[s];
       F[s] = {k: v.k, h: v.h, tk: {last: v.last, pct: t24 ? (v.last / (t24.last / (1 + t24.pct / 100)) - 1) * 100 : 0, qv: t24 ? t24.qv : 0}};
     }
-    ctx.__T = T; ctx.__F = F; ctx.__TRK = u.trk; ctx.__PR = probe.get(T);
-    const r = X(W(`(() => { CLOCK_OVR = __T; S.trk = __TRK; S.kl.clear(); S.h1.clear(); S.tk.clear(); S.M.clear(); S.smC.clear(); S.smCB.clear(); S.alerts.length = 0;
+    ctx.__T = T; ctx.__F = F; ctx.__TRK = u.trk; ctx.__PR = probe.get(T); ctx.__RSB = u.rs || null;
+    const r = X(W(`(() => { CLOCK_OVR = __T; S.trk = __TRK; if (__RSB) RSB = __RSB; S.kl.clear(); S.h1.clear(); S.tk.clear(); S.M.clear(); S.smC.clear(); S.smCB.clear(); S.alerts.length = 0;
       for (const [s, f] of Object.entries(__F)) { S.kl.set(s, {t: __T, bars: f.k}); S.h1.set(s, {t: __T, bars: f.h}); S.tk.set(s, f.tk); }
       smTick();
       const ob = ((SM.lastScan && SM.lastScan.t === __T && SM.lastScan.cands) || []).filter(c => /^order block entry: quality/.test(c.skip || '')).map(c => { const s = Object.keys(S.trk).find(k => base(k) === c.b), z = (S.smC.get(s) || {}).zone || {}; return s + '|' + c.tf + '|' + z.lo + '|' + z.hi; });

@@ -169,7 +169,7 @@ function topbar() {
 /* ================= PANELS ================= */
 const PS = {open: null, tab: {}, sort: {}};
 const TABS = {
-  scout: [['t', 'Day tracker'], ['w', 'Watchlist'], ['set', 'Settings']],
+  scout: [['rs', 'Relative strength'], ['t', 'Day tracker'], ['w', 'Watchlist'], ['set', 'Settings']],
 };
 const star = s => `<span class="star ${CFG.watch.includes(s) ? 'on' : ''}" data-star="${s}">★</span>`;
 const td = (v, c = '') => `<td class="${c}">${v}</td>`;
@@ -213,7 +213,7 @@ function renderPanel() {
   const tab = PS.tab[id], body = $('#pbody'), sc = body.scrollTop;
   let h = '';
   if (id === 'scout') {
-    if (tab === 't') h += trackerHTML(); else if (tab === 'set') h += settingsHTML(); else {
+    if (tab === 'rs') h += rsHTML(); else if (tab === 't') h += trackerHTML(); else if (tab === 'set') h += settingsHTML(); else {
     h += `<p class="note">${filterNote()}</p>`;
     const list = CFG.watch.filter(s => S.meta.has(s));
     h += table('scout' + tab, ['star', 'coin', 'price', 'p24', 'p1', 'p4', 'tag', 'trend', 'mom', 'fit', 'unl', 'vol', 'oi60', 'n1', 'fund'], list.map(mget)); }
@@ -447,6 +447,17 @@ setInterval(() => { if (S.meta.size && (S.wsOk || S.restOk)) { $('#netwarn').sty
 (document.fonts && document.fonts.ready || Promise.resolve()).then(() => { fontRedraws.forEach(f => f()); drawBoard(); drawTicker(); drawWall(); try { drawSmWall(); drawRace(); } catch (_) {} try { drawReviewWall(); } catch (_) {} });
 
 /* ================= DAY TRACKER VIEW ================= */
+// Relative strength board (Dec 3): RSB from rsTick (src/smc.js); the SMC accounts trade it only when SM.cfg.rsMode is 1
+function rsHTML() {
+  const B = RSB, f = v => `<td class="${cls(v)}">${v > 0 ? '+' : ''}${v.toFixed(2)}${typeof v === 'number' ? '' : ''}</td>`;
+  const tr = (s, i) => { const r = B.rows[s], t = S.tk.get(s) || {}; return `<tr data-sym="${s}"><td>${i + 1}</td><td class="sym">${esc(base(s))}</td><td class="${cls(r.sc)}"><b>${r.sc > 0 ? '+' : ''}${r.sc.toFixed(2)}</b></td>${r.ex.map(v => f(v)).join('')}<td class="${cls(t.pct)}">${fmtPct(t.pct)}</td><td>${fmtUsd(t.qv)}</td></tr>`; };
+  const tbl = (L, ttl) => `<h3>${ttl}</h3>` + (L.length ? `<table class="t"><thead><tr><th>#</th><th>Coin</th><th>Score</th><th>1h vs BTC</th><th>4h vs BTC</th><th>24h vs BTC</th><th>24h</th><th>Volume</th></tr></thead><tbody>${L.map(tr).join('')}</tbody></table>` : '<div class="empty">Nothing on this side this hour.</div>');
+  const big = [...new Set([...smBigList(), ...SE_COINS])].filter(s => B.rows[s]);
+  return `<p class="note">Relative strength vs BTC from closed 1h bars: the coin's return minus BTC's over 1 h, 4 h and 24 h (each ÷ √hours), averaged. Strong = top ${SM.cfg.rsN || 10} beating BTC, weak = bottom ${SM.cfg.rsN || 10} lagging it, among ${B.of || 0} small caps with 24h volume ≥ ${fmtUsd(CFG.trkMinVol || 0)} (${B.n || 0} read). Hour ${B.h ? new Date(B.h).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '—'}${B.err ? ' · ' + esc(B.err) : ''}.<br>
+    ${SM.cfg.rsMode ? '<b>On:</b> the SMC Trader and SMC Pattern trade only this board (strong → longs only, weak → shorts only); SMC Big and SMC BTC/ETH keep their coins, beating BTC → longs only, lagging → shorts only.' : '<b>Off</b> (being backtested): the SMC accounts still use the tracker / gainer–loser lists. Shown for a look only.'}</p>`
+    + tbl(B.strong, 'Strong (longs)') + tbl(B.weak, 'Weak (shorts)')
+    + `<h3>Big caps (SMC Big / SMC BTC/ETH coins)</h3><p class="note">BTC is the benchmark: both sides.</p><table class="t"><thead><tr><th>Coin</th><th>Score</th><th>1h vs BTC</th><th>4h vs BTC</th><th>24h vs BTC</th></tr></thead><tbody>${big.sort((a, b) => B.rows[b].sc - B.rows[a].sc).map(s => `<tr data-sym="${s}"><td class="sym">${esc(base(s))}</td><td class="${cls(B.rows[s].sc)}"><b>${B.rows[s].sc > 0 ? '+' : ''}${B.rows[s].sc.toFixed(2)}</b></td>${B.rows[s].ex.map(v => f(v)).join('')}</tr>`).join('')}</tbody></table>`;
+}
 function trackerHTML() {
   const all = Object.entries(S.trk).map(([s, e]) => ({s, e, m: mget(s), tr: S.trC.get(s) || trendRead(s), tg: S.tagC.get(s) || tagFor(s)}));
   const F = PS.trkF || 'all';

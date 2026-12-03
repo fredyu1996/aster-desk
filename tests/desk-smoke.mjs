@@ -16,7 +16,7 @@ const kl=(o)=>[...Array(96)].map((_,j)=>{const p=px(o)*(1+(j-96)/400*(rnd(o.i,5)
 // seed OI history: 70 min
 const seed={v:1,d:{}};
 for(const o of syms){const base=1e6+rnd(o.i,8)*5e7, drift=(rnd(o.i,9)-0.5)*0.4; seed.d[o.s]=[...Array(36)].map((_,j)=>[Math.round((now-(70-j*2)*60e3)/1000), base*(1+drift*j/35), +(px(o)*(1+drift*j/70)).toPrecision(6)]);}
-const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const browser=await chromium.launch({...(process.env.PW_CHROME ? {executablePath: process.env.PW_CHROME} : {}), args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const page=await browser.newPage({viewport:{width:1500,height:860}});
 const errs=[];page.on('pageerror',e=>errs.push('PAGEERR '+e.stack));page.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text())});
 await page.addInitScript(s=>localStorage.setItem('awx_oi',s),JSON.stringify(seed));
@@ -62,9 +62,9 @@ await page.click('#enter', {timeout: 120000, noWaitAfter: true}); await page.wai
 const ids = await page.evaluate(() => Object.keys(TABS));
 for (const id of ids) { await page.evaluate(i => { openPanel(i); }, id); await page.waitForTimeout(700); for (const [t] of await page.evaluate(i => TABS[i], id)) { await page.evaluate(([i, t]) => { PS.tab[i] = t; setTabs(); renderPanel(); }, [id, t]); await page.waitForTimeout(250); } await page.evaluate(() => closePanel()); }
 console.log('panels checked:', ids.join(', '));
-// Nov 20 (option A): the Trader, OpenInterest and Flow panels/desks and the gainer/loser board tabs are gone
+// Nov 20 (option A): the Trader, OpenInterest and Flow panels/desks and the gainer/loser board tabs are gone (Dec 3: Relative strength tab first)
 const gone = await page.evaluate(() => ({ids: [...Object.keys(TABS), ...desks.map(d => d.a.id)].filter(k => ['trader', 'ivy', 'flo'].includes(k)), scout: TABS.scout.map(t => t[0]).join()}));
-if (gone.ids.length || gone.scout !== 't,w,set') errs.push('PAGEERR removed panels still present: ' + JSON.stringify(gone));
+if (gone.ids.length || gone.scout !== 'rs,t,w,set') errs.push('PAGEERR removed panels still present: ' + JSON.stringify(gone));
 // SMC Big view: read-only (awx_sm byte-identical across the switch and every visible tab), race wall draws the third line
 await page.evaluate(() => { openPanel('smc'); PS.tab.smc = 'acct'; setTabs(); renderPanel(); }); await page.waitForTimeout(500);
 const bigRes = await page.evaluate(async () => {

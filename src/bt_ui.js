@@ -4,6 +4,10 @@ TABS.bt = [['sum', 'Summary & rules'], ['pat', 'Patterns'], ['tr', 'Trades'], ['
 /* Strategy notes (Nov 15, Fred: "the Backtester writes down the strategies and the key points, then backtests them").
    Results of the one-off studies run from Claude Code (tools/*.mjs). Aggregates only, never trade data. Newest first. */
 const BT_NOTES = [
+  {d: '2026-12-03', t: 'Relative-strength board instead of gainers / losers (rsMode)', st: 'testing',
+   idea: 'Fred: every SMC account trades from a relative-strength board, strong → longs, weak → shorts. Score = coin return minus BTC over 1 h / 4 h / 24 h (closed 1h bars, each ÷ √hours, averaged); board = top 10 beating BTC + bottom 10 lagging it among small caps ≥ $300K. SMC Big / BTC-ETH keep their coins, longs only when beating BTC, shorts only when lagging (BTC both sides). Switch SM.cfg.rsMode, 0 live.',
+   pts: ['Window to Dec 3 17:00 UTC. Small caps 21 d: base −2.0R n27 → RS −6.4R n22 (both halves worse; RS longs −4.7R n10). Big caps 21 d: −4.3R n65 → −5.0R n47 (half 1 better, half 2 worse). BTC/ETH 365 d: +12.6R n125 → +11.7R n106 (half 1 better, half 2 worse). SMC Pattern 21 d: −1.3R n6 → −0.3R n3.',
+         'Fewer trades everywhere and no set better in both halves. rsMode 0 = base trade for trade. Details: docs/rs-results.md.']},
   {d: '2026-11-28', t: 'SMC Pattern (v1.4): loosen it for more trades (patRet / patDisp / spN, Reviewer rules)', st: 'adopted',
    idea: 'Fred ("試哂123"): SP took 2 live trades in 6 days. Three SP-only test switches, defaults = live: patRet = retest window after the 1h pattern (120 min), patDisp 0 = the breakout needs no displacement candle (with gmsD 0), spN = gainers + losers per side (10).',
    pts: ['21 d small caps to Nov 28 19:00 UTC (tools/smc-sp-test.mjs, docs/sp-loosen-results.md): live SP 3 trades +1.8R · retest 4 h 6 trades +0.5R · retest 6 h 7 trades +1.0R · no displacement 6 trades −0.6R (half 2 −1.2R) · top 20 + 20 coins 5 trades +0.4R (half 1 −0.5R) · all three 19 trades, 32% wins, −5.5R (both halves worse, max DD 8.4R).',

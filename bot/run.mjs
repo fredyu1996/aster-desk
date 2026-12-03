@@ -93,6 +93,8 @@ async function main() {
   const k5 = new Set(X('smK5Coins()'));   // empty unless an account has ltf5m on
   ctx.__one = async s => { await X('loadOI')(s); await X('loadKl')(s); await X('loadH1')(s); if (k5.has(s)) await X('loadK5')(s); };
   await pool(coins, 4, s => ctx.__one(s));
+  // relative-strength board (Dec 3): 1h bars for every candidate the loop above didn't load
+  { const rsx = X('rsNeed()').filter(s => !coins.includes(s)); await pool(rsx, 4, s => X('loadH1')(s)); log(`RS board: ${rsx.length} more 1h loads`); }
 
   // replay 1-minute candles since the last save for each open position, for both paper traders
   let replayed = 0;
@@ -156,6 +158,7 @@ async function main() {
       alerts: [...fresh, ...(prevCloud.alerts || [])].slice(0, 60), err: ''}};
   const fm = v => v == null ? 'n/a' : X('fmtMoney')(v);
   const sha = await writeState(out, head, `cloud · Trader ${X('fmtMoney(ptEquity())')} · SMC ${X('fmtMoney(smEquity())')} · SMC Big ${fm(out.cloud.sbEq)} · SMC BTC/ETH ${fm(out.cloud.seEq)} · SMC Pattern ${fm(out.cloud.spEq)}`);
+  try { log(`RS board (${X('RSB.n')} of ${X('RSB.of')} read): strong ${X("RSB.strong.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | weak ${X("RSB.weak.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | ETH ${X("(RSB.rows.ETHUSDT || {}).sc")}`); } catch (e) { log('RS board log', e.message); }
   log(sha ? `saved: Trader ${X('fmtMoney(ptEquity())')} (${out.cloud.open} open), SMC ${X('fmtMoney(smEquity())')} (${out.cloud.smOpen} open), SMC Big ${fm(out.cloud.sbEq)} (${out.cloud.sbOpen ?? 'n/a'} open), SMC BTC/ETH ${fm(out.cloud.seEq)} (${out.cloud.seOpen ?? 'n/a'} open), SMC Pattern ${fm(out.cloud.spEq)} (${out.cloud.spOpen ?? 'n/a'} open), ${fresh.length} new events, ${replayed} candles replayed, ${out.cloud.dur.toFixed(1)} s`
           : 'a browser took over trading during this run; nothing saved');
 }

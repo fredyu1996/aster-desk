@@ -10,7 +10,7 @@
 // Every setup is also audited in SMC terms (sweep, liquidity, break, FVG / OB quality, premium/discount, higher timeframe,
 // entry depth) into a quality score; weak setups are skipped.
 const SM_DEF = {v: 1, start: 1000, cash: 1000, pos: {}, log: [], eqs: [], day: null, cool: {}, on: true, paused: null, created: 0, lastScan: null,
-  cfg: {riskPct: 1, maxPos: 3, maxLev: 10, minScore: 4, dailyLossPct: 3, feePct: 0.04, slipPct: 0.10, holdH: 12, minVol: 300000, maxStopPct: 15, minRR: 2, maxRR: 5, tp1R: 1.5, stopBuf: 0.3, unlGuard: 1, useScreens: 0, tf15: 1, tf1h: 1, holdH1h: 36, minQ: 55, learn: 1, poiRule: 1, ltfConfirm: 1, roomCheck: 1, cont: 1, pathCheck: 1, pdLiq: 1, invExit: 1, minStopPct: 1.5, minDepth: 15, zoneLearn: 0, regimeGate: 1, obPick: 0, gmsA: 0, gmsB: 0, gmsC: 0, gmsD: 0, fib: 0, closedOnly: 0, retestExp: 0, ltf5m: 0, pat1h: 0, nyAm: 0}};
+  cfg: {riskPct: 1, maxPos: 3, maxLev: 10, minScore: 4, dailyLossPct: 3, feePct: 0.04, slipPct: 0.10, holdH: 12, minVol: 300000, maxStopPct: 15, minRR: 2, maxRR: 5, tp1R: 1.5, stopBuf: 0.3, unlGuard: 1, useScreens: 0, tf15: 1, tf1h: 1, holdH1h: 36, minQ: 55, learn: 1, poiRule: 1, ltfConfirm: 1, roomCheck: 1, cont: 1, pathCheck: 1, pdLiq: 1, invExit: 1, minStopPct: 1.5, minDepth: 15, zoneLearn: 0, regimeGate: 1, obPick: 0, gmsA: 0, gmsB: 0, gmsC: 0, gmsD: 0, fib: 0, closedOnly: 0, retestExp: 0, ltf5m: 0, pat1h: 0, nyAm: 0, rsMode: 0, rsN: 10}};
 // Nov 8: the SMC Trader trades on its own SMC judgement, without the Reviewer's screens (one-time switch-off for saved accounts)
 function smMigrate(p) { acctReset1128(p); if (p.cfg.ownJudge !== 1) { p.cfg.useScreens = 0; p.cfg.ownJudge = 1; } if (p.cfg.lev10 !== 1) { p.cfg.maxLev = 10; p.cfg.lev10 = 1; } // Nov 11 (Fred): 10× leverage cap
   if (p.cfg.resume1113 !== 1) { if (p.cfg.pause1113 === 1) p.on = true; p.cfg.resume1113 = 1; } // Nov 13 (Fred): self-review done, resume SMC trading (zone tuning stays locked)
@@ -76,6 +76,41 @@ function smBigList(n = 10) {
 }
 function smBigCoins() { return [...new Set([...smBigList(), ...Object.keys(SB.pos)])]; }   // held SB coins stay managed after they leave the list
 function seCoins() { return [...new Set([...SE_COINS.filter(s => S.meta.has(s)), ...Object.keys(SE.pos)])]; }   // held SE coins stay managed
+/* ================= RELATIVE STRENGTH board (Dec 3, Fred: "所有SMC agents 都跟relative strength 既榜係做trade … 強既就做Long, 弱既就short")
+   Score per coin from CLOSED 1h bars only (so it changes once an hour, the same in the backtest): the coin's return minus BTC's over the last 1 h, 4 h
+   and 24 h, each divided by √hours (so the 24 h move doesn't drown the others), averaged. Ranking is the same with or without BTC subtracted; BTC
+   decides the sign: score > 0 = beating BTC. Board: candidates = S.eligible (small caps, no stocks) with 24h volume ≥ CFG.trkMinVol;
+   strong = the top SM.cfg.rsN (10) with score > 0, weak = the bottom rsN with score < 0.
+   SM.cfg.rsMode 1 (SB / SE / SP inherit it): the SMC Trader and SMC Pattern trade only the board (strong: longs only, weak: shorts only); SMC Big and
+   SMC BTC/ETH keep their coins, score > 0 longs only, < 0 shorts only, BTC (the benchmark) both sides. 0 = off. */
+const RS_H = [1, 4, 24], RS_BENCH = 'BTCUSDT';
+let RSB = {h: 0, rows: {}, strong: [], weak: [], n: 0};
+// get(s) → 1h bars [t, o, h, l, c, …] (forming bar allowed: dropped here); T = now; cands ranked on the board, extra only scored
+function rsCompute(get, T, cands, extra, n) {
+  const HR = 3600e3, h = Math.floor(T / HR) * HR, cl = s => { const b = get(s); if (!b) return null; const c = b.filter(x => x[0] + HR <= T); return c.length >= 25 && c[c.length - 1][0] === h - HR ? c : null; };
+  const bb = cl(RS_BENCH); if (!bb) return {h, rows: {}, strong: [], weak: [], n: 0, err: 'no closed BTC 1h bars for this hour'};
+  const ret = (a, k) => (a[a.length - 1][4] / a[a.length - 1 - k][4] - 1) * 100, rows = {};
+  for (const s of new Set([...cands, ...extra])) {
+    if (s === RS_BENCH) continue; const b = cl(s); if (!b) continue;
+    const ex = RS_H.map(k => ret(b, k) - ret(bb, k));
+    rows[s] = {sc: +(ex.reduce((a, e, i) => a + e / Math.sqrt(RS_H[i]), 0) / RS_H.length).toFixed(3), ex: ex.map(v => +v.toFixed(2))};
+  }
+  const L = cands.filter(s => rows[s]).sort((a, b) => rows[b].sc - rows[a].sc);
+  return {h, rows, strong: L.filter(s => rows[s].sc > 0).slice(0, n), weak: L.filter(s => rows[s].sc < 0).reverse().slice(0, n), n: L.length, of: cands.length};
+}
+function rsCands() { const f = CFG.trkMinVol || 0; return S.eligible.filter(s => { const t = S.tk.get(s); return t && t.qv >= f; }); }
+function rsNeed() { return [...new Set([RS_BENCH, ...rsCands(), ...smBigList(), ...SE_COINS])].filter(s => S.meta.has(s)); }   // coins that need 1h bars for the board
+let RS_FIX = false;   // backtests set RSB themselves
+function rsTick() { if (RS_FIX) return; const b = rsCompute(s => (S.h1.get(s) || {}).bars, now(), rsCands(), [...smBigList(), ...SE_COINS], SM.cfg.rsN || 10); if (b.n || !RSB.n || RSB.h !== b.h) RSB = b; }
+function rsBoard() { return [...RSB.strong, ...RSB.weak]; }
+// the side relative strength allows for coin s on the account SM is now: 'L' / 'S', '' = both (rsMode off, or BTC on SB / SE), null = no reading
+function rsSide(s) {
+  if (!SM.cfg.rsMode) return '';
+  const k = smKey();
+  if (k === 'sm' || k === 'sp') return RSB.strong.includes(s) ? 'L' : RSB.weak.includes(s) ? 'S' : null;
+  if (s === RS_BENCH) return '';
+  const r = RSB.rows[s]; return !r ? null : r.sc > 0 ? 'L' : r.sc < 0 ? 'S' : null;
+}
 // SP: top n gainers + top n losers by 24h % among T = [{s, pct, qv}] with qv >= floor (direction comes from the pattern, not the list)
 function spPick(T, floor, n = 10) {
   const L = T.filter(x => x.qv >= floor && fin(x.pct)).sort((a, b) => b.pct - a.pct), up = L.slice(0, n);
@@ -87,10 +122,10 @@ function spList() {
   if ((!SP.uni || SP.uni.h !== h) && S.eligible.length) SP.uni = {h, c: spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0, (SP.cfg && SP.cfg.spN) || 10)};
   return SP.uni ? SP.uni.c.filter(s => S.meta.has(s)) : [];
 }
-function spCoins() { return [...new Set([...spList(), ...Object.keys(SP.pos)])]; }   // held SP coins stay managed after they leave the list
+function spCoins() { return [...new Set([...(SP.cfg && SP.cfg.rsMode ? rsBoard() : spList()), ...Object.keys(SP.pos)])]; }   // rsMode: the RS board instead of the gainer / loser list   // held SP coins stay managed after they leave the list
 // coins of the accounts with ltf5m on: the only ones that get live 5m klines (shortcut: capped at 20 coins, raise it if an account needs more)
 function smK5Coins() { return [...new Set([...(SM.cfg.ltf5m ? Object.keys(S.trk) : []), ...(SB.cfg.ltf5m ? smBigCoins() : []), ...(SE.cfg.ltf5m ? seCoins() : []), ...(SP.cfg.ltf5m ? spCoins() : [])])].slice(0, 20); }
-function smCoins() { const k = smKey(); return k === 'sb' ? smBigCoins() : k === 'se' ? seCoins() : k === 'sp' ? spCoins() : Object.keys(S.trk); }
+function smCoins() { const k = smKey(); return k === 'sb' ? smBigCoins() : k === 'se' ? seCoins() : k === 'sp' ? spCoins() : SM.cfg.rsMode ? [...new Set([...rsBoard(), ...Object.keys(SM.pos)])] : Object.keys(S.trk); }
 function smName() { return {sb: 'SMC Big', se: 'SMC BTC/ETH', sp: 'SMC Pattern (v1.4)', sm: 'SMC Trader'}[smKey()]; }
 function smTag() { return {sb: 'SMC BIG', se: 'SMC BTC/ETH', sp: 'SMC SP', sm: 'SMC'}[smKey()]; }   // alert prefix
 
@@ -859,6 +894,7 @@ function smTick() {
     const u = unlCtx(s), fk = !!(r.rok && r.rok.play === 'fakeout');   // a fakeout trades against the last break by definition: skip the bias checks
     if (SM.pos[s]) c.skip = 'already in a position';
     else if (SM.cool[s] && t - SM.cool[s] < 2 * 3600e3) c.skip = 'cooling down after a recent trade';
+    else if (SM.cfg.rsMode && rsSide(s) !== '' && rsSide(s) !== r.dir) c.skip = rsSide(s) === null ? 'relative strength: not on the board / no reading this hour' : `relative strength ${rsSide(s) === 'L' ? 'strong' : 'weak'} vs BTC (score ${RSB.rows[s].sc > 0 ? '+' : ''}${RSB.rows[s].sc}): ${rsSide(s) === 'L' ? 'longs' : 'shorts'} only`;
     else if (SM.cfg.ltf5m && r.tf === '15m' && (S.l5.has(smKey() + '|' + s) || S.l5u.has(`${smKey()}|${s}|${r.dir}|${r.zone.lo}|${r.zone.hi}`))) c.skip = 'ltf5m: this zone already had its 5m check';
     else if (SM.cfg.regimeGate !== 0 && (!r.rok || !r.rok.ok)) c.skip = `${r.htf} regime ${(r.regime && r.regime.reg) || 'unclear'}: ${r.rok ? r.rok.why : 'regime unclear'}`;
     else if (r.against && !fk) c.skip = `${r.htf} structure is ${r.bias === 'bear' ? 'falling' : 'rising'}: no ${r.dir === 'L' ? 'longs' : 'shorts'} on the ${r.tf} against it`;

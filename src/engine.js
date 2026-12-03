@@ -214,7 +214,7 @@ function pickJob() {
     if (S.prio.has(s)) late += 6e5; if (s === S.focus) late += 6e6;
     if (late > bl) { bl = late; best = {k, s, key}; }
   }
-  for (const s of new Set([...h1set(), ...(typeof smBigCoins === 'function' ? [...smBigCoins(), ...seCoins(), ...spCoins()] : [])])) {
+  for (const s of new Set([...h1set(), ...(typeof smBigCoins === 'function' ? [...smBigCoins(), ...seCoins(), ...spCoins()] : []), ...(typeof rsNeed === 'function' ? rsNeed() : [])])) {   // rsNeed: 1h bars for the relative-strength board
     const key = 'h1:' + s; let late = t - (nextRun.get(key) || 0); if (late < 0) continue; late += S.h1.has(s) ? 3e5 : 7e5;
     if (late > bl) { bl = late; best = {k: 'h1', s, key}; }
   }
