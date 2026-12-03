@@ -20,6 +20,7 @@ function smMigrate(p) { acctReset1128(p); if (p.cfg.ownJudge !== 1) { p.cfg.useS
   if (p.cfg.nolimit1116 !== 1) { p.cfg.dailyLossPct = 0; p.paused = null; p.cfg.nolimit1116 = 1; } // Nov 16 (Fred): no daily loss stop (SMC Big inherits it from SM.cfg)
   if (p.cfg.gmsBD1115 !== 1) { p.cfg.gmsB = 1; p.cfg.gmsD = 1; p.cfg.gmsBD1115 = 1; } // Nov 15 (Fred "開"): GMS B (clean sweep / shift + displacement) and D (displacement FVG only) for the SMC Trader; SB_OV keeps SMC Big at 0
   if (p.cfg.nounl1120 !== 1) { p.cfg.unlGuard = 0; p.cfg.nounl1120 = 1; } // Nov 20 (Fred "停埋個 unlock calendar"): calendar no longer updated, so the unlock guard is off (SMC Big / BTC/ETH inherit it from SM.cfg)
+  if (p.cfg.rs1203 !== 1) { p.cfg.rsMode = 1; p.cfg.rs1203 = 1; } // Dec 3 (Fred "2"): every SMC account trades the relative-strength board / direction (SB / SE / SP inherit SM.cfg.rsMode). Backtest was not better anywhere and had fewer trades (docs/rs-results.md); he wants the live data
   if (p.cfg.fib1119 !== 1) { p.cfg.fib = 1; p.cfg.fib1119 = 1; } // Nov 19 (Fred "試下 small caps 先"): fib 1 (zone on 0.5 / 0.618 / 0.79 of the leg) for the SMC Trader; SB_OV keeps SMC Big at 0. Small caps 21 d +6.8R n24 vs base +5.3R n27 (half 1 equal, half 2 +0.2 vs -1.3)
   return p; }
 let SM = (() => {
@@ -122,7 +123,7 @@ function spList() {
   if ((!SP.uni || SP.uni.h !== h) && S.eligible.length) SP.uni = {h, c: spPick(S.eligible.map(s => Object.assign({s}, S.tk.get(s))), CFG.trkMinVol || 0, (SP.cfg && SP.cfg.spN) || 10)};
   return SP.uni ? SP.uni.c.filter(s => S.meta.has(s)) : [];
 }
-function spCoins() { return [...new Set([...(SP.cfg && SP.cfg.rsMode ? rsBoard() : spList()), ...Object.keys(SP.pos)])]; }   // rsMode: the RS board instead of the gainer / loser list   // held SP coins stay managed after they leave the list
+function spCoins() { return [...new Set([...(SM.cfg.rsMode ? rsBoard() : spList()), ...Object.keys(SP.pos)])]; }   // rsMode: the RS board instead of the gainer / loser list   // held SP coins stay managed after they leave the list
 // coins of the accounts with ltf5m on: the only ones that get live 5m klines (shortcut: capped at 20 coins, raise it if an account needs more)
 function smK5Coins() { return [...new Set([...(SM.cfg.ltf5m ? Object.keys(S.trk) : []), ...(SB.cfg.ltf5m ? smBigCoins() : []), ...(SE.cfg.ltf5m ? seCoins() : []), ...(SP.cfg.ltf5m ? spCoins() : [])])].slice(0, 20); }
 function smCoins() { const k = smKey(); return k === 'sb' ? smBigCoins() : k === 'se' ? seCoins() : k === 'sp' ? spCoins() : SM.cfg.rsMode ? [...new Set([...rsBoard(), ...Object.keys(SM.pos)])] : Object.keys(S.trk); }

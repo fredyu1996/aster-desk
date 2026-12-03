@@ -4,7 +4,7 @@ const API = 'https://fapi.asterdex.com';
 const WSS = 'wss://fstream.asterdex.com/stream';
 const MAX_UNI = 180;               // symbols polled for OI + flow
 const AGENTS = [
-  {id:'scout', key:'1', name:'GainerLoser', role:'Movers, Patterns & Unlocks', color:'#4dd2ff', blurb:'All-day tracking of the top movers, pattern tags, token unlock calendar, watchlist'},
+  {id:'scout', key:'1', name:'RelStrength', role:'Relative Strength vs BTC', color:'#4dd2ff', blurb:'Hourly relative-strength board vs BTC (the SMC accounts trade it since Dec 3), day tracker of the top movers, watchlist'},
   {id:'smc',   key:'6', name:'SMC Trader', role:'Smart Money Paper Desk',  color:'#ff8ad8', blurb:'Trades liquidity sweeps, structure shifts and FVG / order-block pullbacks on the top-5 movers; its own $1,000 paper account'},
   {id:'bt',    key:'7', name:'Backtester', role:'SMC Year Backtest · BTC / ETH', color:'#9ad0ff', blurb:'Re-runs the SMC strategy over the past year on BTC and ETH every night: rule ablation and patterns. Report only, never changes live rules'},
   {id:'rev',   key:'5', name:'Reviewer', role:'Trade Review & Rules',        color:'#c5f05a', blurb:'Grades every trade and tunes the Trader\'s rules'},

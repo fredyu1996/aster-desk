@@ -94,7 +94,9 @@ async function main() {
   ctx.__one = async s => { await X('loadOI')(s); await X('loadKl')(s); await X('loadH1')(s); if (k5.has(s)) await X('loadK5')(s); };
   await pool(coins, 4, s => ctx.__one(s));
   // relative-strength board (Dec 3): 1h bars for every candidate the loop above didn't load
-  { const rsx = X('rsNeed()').filter(s => !coins.includes(s)); await pool(rsx, 4, s => X('loadH1')(s)); log(`RS board: ${rsx.length} more 1h loads`); }
+  { const rsx = X('rsNeed()').filter(s => !coins.includes(s)); await pool(rsx, 4, s => X('loadH1')(s)); log(`RS board: ${rsx.length} more 1h loads`);
+    // the board itself, then the full load (OI, 15m klines) for board coins the first list missed: the SMC Trader / Pattern read them this run
+    X('rsTick()'); const bx = X('rsBoard()').filter(s => !coins.includes(s)); await pool(bx, 4, s => ctx.__one(s)); coins.push(...bx); log(`RS board: ${bx.length} board coins loaded in full`); }
 
   // replay 1-minute candles since the last save for each open position, for both paper traders
   let replayed = 0;
@@ -154,11 +156,11 @@ async function main() {
   const sbSafe = (c, nm = 'SMC Big') => { try { return X(c); } catch (e) { log(nm + ': ' + e.message); return null; } };
   const out = {v: 1, t: Date.now(), lock: {dev: 'cloud', name: 'Cloud', t: Date.now()},
     pt: X('PT'), rv: X('RV'), sm: X('SM'), sb: X('SB'), se: X('SE'), sp: X('SP'), trk: X('S.trk'), cfg, oi: oiOut,
-    cloud: {t: Date.now(), runs: (prevCloud.runs || 0) + 1, dur: (Date.now() - T0) / 1000, eq: X('ptEquity()'), smEq: X('smEquity()'), smOpen: X('Object.keys(SM.pos).length'), sbEq: sbSafe('smWith(SB, smEquity)'), sbOpen: sbSafe('Object.keys(SB.pos).length'), seEq: sbSafe('smWith(SE, smEquity)', 'SMC BTC/ETH'), seOpen: sbSafe('Object.keys(SE.pos).length', 'SMC BTC/ETH'), spEq: sbSafe('smWith(SP, smEquity)', 'SMC Pattern'), spOpen: sbSafe('Object.keys(SP.pos).length', 'SMC Pattern'), replayed, open: X('Object.keys(PT.pos).length'),
+    cloud: {t: Date.now(), runs: (prevCloud.runs || 0) + 1, dur: (Date.now() - T0) / 1000, eq: X('ptEquity()'), smEq: X('smEquity()'), smOpen: X('Object.keys(SM.pos).length'), sbEq: sbSafe('smWith(SB, smEquity)'), sbOpen: sbSafe('Object.keys(SB.pos).length'), seEq: sbSafe('smWith(SE, smEquity)', 'SMC BTC/ETH'), seOpen: sbSafe('Object.keys(SE.pos).length', 'SMC BTC/ETH'), spEq: sbSafe('smWith(SP, smEquity)', 'SMC Pattern'), spOpen: sbSafe('Object.keys(SP.pos).length', 'SMC Pattern'), rs: sbSafe('({h: RSB.h, n: RSB.n, of: RSB.of, strong: RSB.strong, weak: RSB.weak})', 'RS board'), replayed, open: X('Object.keys(PT.pos).length'),
       alerts: [...fresh, ...(prevCloud.alerts || [])].slice(0, 60), err: ''}};
   const fm = v => v == null ? 'n/a' : X('fmtMoney')(v);
   const sha = await writeState(out, head, `cloud · Trader ${X('fmtMoney(ptEquity())')} · SMC ${X('fmtMoney(smEquity())')} · SMC Big ${fm(out.cloud.sbEq)} · SMC BTC/ETH ${fm(out.cloud.seEq)} · SMC Pattern ${fm(out.cloud.spEq)}`);
-  try { log(`RS board (${X('RSB.n')} of ${X('RSB.of')} read): strong ${X("RSB.strong.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | weak ${X("RSB.weak.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | ETH ${X("(RSB.rows.ETHUSDT || {}).sc")}`); } catch (e) { log('RS board log', e.message); }
+  try { log(`RS board (${X('RSB.n')} of ${X('RSB.of')} read; board coins without 15m klines: ${X('rsBoard().filter(s => !S.kl.has(s)).length')}; SMC Trader read ${X('rsBoard().filter(s => S.smC.has(s)).length')} of ${X('rsBoard().length')}): strong ${X("RSB.strong.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | weak ${X("RSB.weak.map(s => base(s) + ' ' + RSB.rows[s].sc).join(', ')")} | ETH ${X("(RSB.rows.ETHUSDT || {}).sc")}`); } catch (e) { log('RS board log', e.message); }
   log(sha ? `saved: Trader ${X('fmtMoney(ptEquity())')} (${out.cloud.open} open), SMC ${X('fmtMoney(smEquity())')} (${out.cloud.smOpen} open), SMC Big ${fm(out.cloud.sbEq)} (${out.cloud.sbOpen ?? 'n/a'} open), SMC BTC/ETH ${fm(out.cloud.seEq)} (${out.cloud.seOpen ?? 'n/a'} open), SMC Pattern ${fm(out.cloud.spEq)} (${out.cloud.spOpen ?? 'n/a'} open), ${fresh.length} new events, ${replayed} candles replayed, ${out.cloud.dur.toFixed(1)} s`
           : 'a browser took over trading during this run; nothing saved');
 }

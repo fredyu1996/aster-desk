@@ -10,10 +10,9 @@ weakest 10; backtest first, switch on only after he has seen it.
 - Board: candidates = the desk's small caps (`S.eligible`) with 24h volume ≥ `CFG.trkMinVol` ($300K). Strong = top `rsN` (10) with score > 0,
   weak = bottom 10 with score < 0.
 - `SM.cfg.rsMode` 1 (SB / SE / SP inherit it): SMC Trader and SMC Pattern trade only the board (strong → longs only, weak → shorts only);
-  SMC Big and SMC BTC/ETH keep their coins, score > 0 → longs only, < 0 → shorts only, BTC (the benchmark) both sides. **Live: 0.**
+  SMC Big and SMC BTC/ETH keep their coins, score > 0 → longs only, < 0 → shorts only, BTC (the benchmark) both sides. **Live: 1 since Dec 3** (Fred).
 - GainerLoser panel (key 1) → **Relative strength** tab shows the board every hour, whatever the switch. The cloud log prints it each run.
 - Tests: `tests/smc-rs.mjs` (in `npm test`). Backtest tools: `tools/smc-rs-test.mjs` (small / big / BTC-ETH), `tools/smc-sp-test.mjs` variant `rs`.
-- If it goes live: the nightly year backtest (`bot/backtest-year.mjs` `yearHour`) has no RS board yet; add `rsHour` there first, or ETH gets no trades in it.
 
 ## Results (window to 2026-12-03 17:00 UTC, Reviewer rules from the state file; rs0 = base trade for trade in all three sets)
 
@@ -27,4 +26,10 @@ weakest 10; backtest first, switch on only after he has seen it.
 - Small caps: RS longs (coins beating BTC) 10 trades −4.7R; RS shorts 12 trades −1.7R (base shorts 12 trades −2.6R). Same lesson as Nov 19:
   SMC longs on coins already up on the day do badly.
 - Fewer trades in every set (−15% to −50%), the opposite of what Fred asked for on Nov 28 (more trades for the Reviewer and the Time Machine).
-- No set is better in both halves. Not switched on; Fred decides.
+- No set is better in both halves.
+
+## Decision
+Fred, Dec 3: "2" (switch it on anyway, to collect live data). `rsMode 1` on every SMC account via migration `rs1203`; the GainerLoser
+agent is now **RelStrength** (key 1), its first tab the board. The cloud loads the board coins in full each run and saves `cloud.rs`
+(hour, strong, weak). Backtests: `simulate` scores the hour itself when `u.rs` is missing (the nightly year run). Tests that are about
+other logic (`smc-sweep`, `smc-sp` pick) set rsMode 0. Compare live with this backtest after ~20 trades per account.

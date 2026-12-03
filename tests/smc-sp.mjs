@@ -10,7 +10,7 @@ function desk() {
   const ctx = vm.createContext({console, Date, Math, JSON, localStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }}, document: {querySelector: () => null, getElementById: () => ({addEventListener() {}})}, sayFor() {}, renderPanel() {}, syViewer: () => false, setTimeout, setInterval: () => 0, fetch, URL, navigator: {}, TextEncoder});
   vm.runInContext(CORE, ctx);
   const X = c => vm.runInContext(c, ctx);
-  X('CLOCK_OVR = 1794000000000; SM.created = SB.created = SE.created = SP.created = 1;');
+  X('CLOCK_OVR = 1794000000000; SM.created = SB.created = SE.created = SP.created = 1; SM.cfg.rsMode = 0; SP.cfg = Object.assign({}, SM.cfg, SP_OV);');   // these checks are about the gainer / loser pick (spPick); rsMode 1 live since Dec 3 is tested in tests/smc-rs.mjs
   return {X, store};
 }
 // 30 synthetic tickers: pct -14..+15, every 3rd one under the $300K floor

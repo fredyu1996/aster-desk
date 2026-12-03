@@ -32,7 +32,8 @@ if (!(st.se.on === true && st.se.start === 1000 && JSON.stringify(st.se.cfg) ===
 if (typeof st.cloud.seEq !== 'number') fail('cloud.seEq is not a number');
 if (!(st.sp.on === true && st.sp.start === 1000 && st.sp.cfg.pat1h === 2 && st.sp.cfg.closedOnly === 1 && st.sp.cfg.ltf5m === 0 && st.sp.sp1122 === 1)) fail('sp state wrong: ' + JSON.stringify({ on: st.sp.on, start: st.sp.start, pat1h: st.sp.cfg && st.sp.cfg.pat1h }));
 if (typeof st.cloud.spEq !== 'number') fail('cloud.spEq is not a number');
-if (!(st.sp.uni && st.sp.uni.c.length > 0 && st.sp.uni.c.length <= 20)) fail('sp coin list missing: ' + JSON.stringify(st.sp.uni));
+// since Dec 3 (rsMode 1) SP trades the relative-strength board instead of its hourly gainer / loser list (sp.uni)
+if (!(st.sm.cfg.rsMode === 1 && st.cloud.rs && st.cloud.rs.n > 0 && st.cloud.rs.strong.length + st.cloud.rs.weak.length > 0 && st.cloud.rs.strong.length <= 10 && st.cloud.rs.weak.length <= 10)) fail('RS board missing: ' + JSON.stringify(st.cloud.rs) + ' rsMode ' + st.sm.cfg.rsMode);
 const smKeys = ['start', 'cash', 'pos', 'log', 'on', 'cfg'];
 if (!smKeys.every(k => k in st.sm) || st.sm.start !== 1000 || st.sm.cfg.minStopPct !== 1.5) fail('sm shape changed: ' + Object.keys(st.sm).join(','));
 fs.copyFileSync(OUT, IN); run();   // second run fed the first run's state back in

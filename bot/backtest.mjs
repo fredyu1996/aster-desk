@@ -139,12 +139,14 @@ export async function simulate(name, st, exInfo, D, U, steps, setup, probe = new
   if (big) X(`SB = JSON.parse(JSON.stringify(SB_DEF)); SB.created = 0;`);   // fresh $1,000, on; smWith gives it SM.cfg + SB_OV
   if (setup) X(setup);
   const rsOn = !!X('SM.cfg.rsMode'); X('RS_FIX = true;');   // the board comes from the hour's u.rs
+  const H1d = rsOn ? Object.fromEntries(Object.entries(D).map(([s, c]) => [s, c.h1])) : null;   // hours without u.rs (yearHour): scored here from D's 1h bars
   const trades = [], obBlocked = new Set(), seen = {};
   for (const T of steps) {
     // 1. open positions through the 5m candle that just closed
     for (const s of X(`Object.keys(${A}.pos)`)) { const C = D[s], i = C ? nClosed(C.m5, M5, T) - 1 : -1; if (i >= 0 && C.m5[i][0] === T - M5) { const b = C.m5[i]; ctx.__B = [s, b[1], b[2], b[3], b[4], T - 1]; X(W('__walk(...__B)')); } }
     // 2. what the desk sees at T: the tracker from the last full hour, bars closed by T
     const u = U.get(Math.floor(T / H) * H); if (!u) continue;
+    if (rsOn && !u.rs) u.rs = rsHour(X, ctx, H1d, Math.floor(T / H) * H, [], u.big || []);
     const F = {};
     for (const s of new Set([...(big ? u.big : rsOn && u.rs ? [...u.rs.strong, ...u.rs.weak] : Object.keys(u.trk)), ...X(`Object.keys(${A}.pos)`)])) {
       const v = D[s] && viewAt(D[s], T); if (!v) continue; const t24 = u.tk[s];

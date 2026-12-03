@@ -37,7 +37,7 @@ console.log('1h rising:', snap());
 // Nov 19 (fib1119): fib 1 live for the SMC Trader only; SMC Big keeps 0 through SB_OV
 assert.deepStrictEqual(JSON.parse(X(`JSON.stringify({sm: SM.cfg.fib, sb: smWith(SB, () => SM.cfg.fib)})`)), {sm: 1, sb: 0});
 console.log('PASS: fib 1 on the SMC Trader, 0 on SMC Big');
-X('SM.cfg.minQ = 0; SM.cfg.gmsB = 0; SM.cfg.gmsD = 0; SM.cfg.fib = 0; smTick();');   // this test is about the 1h filter; its synthetic leg has no displacement candle (GMS B/D are on live since Nov 15) and its zone sits on no fib level (fib 1 live since Nov 19)
+X('SM.cfg.minQ = 0; SM.cfg.gmsB = 0; SM.cfg.gmsD = 0; SM.cfg.fib = 0; SM.cfg.rsMode = 0; smTick();');   // this test is about the 1h filter; its synthetic leg has no displacement candle (GMS B/D are on live since Nov 15) and its zone sits on no fib level (fib 1 live since Nov 19); its coin comes from the tracker, not the RS board (rsMode 1 live since Dec 3)
 console.log('scan (1h rising)', X('JSON.stringify(SM.lastScan)').slice(0, 600));
 console.log('open', X('JSON.stringify(Object.keys(SM.pos))'));
 if (X('Object.keys(SM.pos).length') !== 0) { console.error('FAIL: took a 15m short while the 1h was rising'); process.exit(1); }
